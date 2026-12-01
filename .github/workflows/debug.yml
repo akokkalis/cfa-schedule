@@ -1,0 +1,18 @@
+name: Debug HTML dump
+on:
+  push:
+    branches: [debug-html]
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump pages (gzip+base64)
+        run: |
+          for p in fixtures/68153713 fixtures/68354405; do
+            curl -sSL -A "Mozilla/5.0" "https://www.cfa.com.cy/Gr/$p" -o page.html
+            echo "=== $p $(wc -c < page.html) bytes"
+            echo "BEGIN_B64 $p"
+            gzip -9c page.html | base64 -w 0
+            echo
+            echo "END_B64 $p"
+          done
