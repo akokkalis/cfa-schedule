@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -309,6 +310,8 @@ def main():
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--from-json", help="skip scraping, only render HTML from this JSON")
+    ap.add_argument("--min-games", type=int, default=50,
+                    help="fail (and keep the old page) if fewer games are scraped")
     args = ap.parse_args()
 
     if args.from_json:
@@ -328,6 +331,7 @@ def main():
     print(f"{len(comps)} competitions")
 
     all_games: list[dict] = []
+    stats: list[tuple[str, str, int, int, str]] = []   # comp, stage, games, undated, status
     for cid, cname in comps:
         chtml = f.get(f"/{LANG}/competitions/{cid}")
         stages = stages_for(chtml) if chtml else []
@@ -336,27 +340,74 @@ def main():
         for sid in stages:
             fhtml = f.get(f"/{LANG}/fixtures/{sid}")
             if not fhtml:
+                stats.append((cname, sid, 0, 0, "fetch failed"))
                 continue
             sname, games = parse_fixtures(fhtml, cname, sid, args.debug)
             undated = sum(1 for g in games if not g["date"])
             print(f"  {cname[:55]:55} [{sid}] {len(games):4} games ({undated} undated)")
             if not games:
                 Path(args.cache, f"EMPTY_{sid}.html").write_text(fhtml, "utf-8")
+            stats.append((cname, sid, len(games), undated, "ok" if games else "EMPTY"))
             all_games.extend(games)
 
     games = dedupe(all_games)
+    problems = health_check(games, stats, args.min_games)
+    write_summary(games, stats, problems)
+    if problems:
+        print("\nHEALTH CHECK FAILED:\n  - " + "\n  - ".join(problems), file=sys.stderr)
+        sys.exit(1)   # nothing written -> the old published page stays online
+
     Path(args.json).write_text(json.dumps(
-        {"generated": datetime.now().isoformat(timespec="minutes"), "games": games},
+        {"generated": now_cy().isoformat(timespec="minutes"), "games": games},
         ensure_ascii=False, indent=1), "utf-8")
     render(games, Path(args.out))
     print(f"\n{len(games)} games -> {args.out} / {args.json}")
+
+
+def now_cy() -> datetime:
+    """Current time in Cyprus (GitHub runners use UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Asia/Nicosia"))
+    except Exception:
+        return datetime.now()
+
+
+def health_check(games: list[dict], stats: list, min_games: int) -> list[str]:
+    problems = []
+    if not stats:
+        problems.append("No competitions found in the site menu (layout changed?)")
+    if len(games) < min_games:
+        problems.append(f"Only {len(games)} games scraped (minimum {min_games})")
+    bad = [s for s in stats if s[4] != "ok"]
+    if stats and len(bad) > len(stats) / 2:
+        problems.append(f"{len(bad)} of {len(stats)} fixture pages are empty or failed")
+    today = now_cy().date().isoformat()
+    if games and not any(g["date"] and g["date"] >= today for g in games):
+        problems.append("No upcoming games found (date parsing broken?)")
+    return problems
+
+
+def write_summary(games: list[dict], stats: list, problems: list[str]):
+    """Markdown summary shown on the GitHub Actions run page."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    lines = [f"## CFA schedule — {now_cy():%d/%m/%Y %H:%M}",
+             f"**{len(games)} games**, {len(stats)} fixture pages", ""]
+    if problems:
+        lines += ["### ❌ Health check failed", *[f"- {p}" for p in problems], ""]
+    lines += ["| Competition | Stage id | Games | Undated | Status |", "|---|---|---:|---:|---|"]
+    lines += [f"| {c} | {s} | {n} | {u} | {'✅' if st == 'ok' else '⚠️ ' + st} |" for c, s, n, u, st in stats]
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def render(games: list[dict], out: Path):
     tpl = (Path(__file__).with_name("template.html")).read_text("utf-8")
     data = json.dumps(games, ensure_ascii=False).replace("</", "<\\/")
     html = (tpl.replace("__DATA__", data)
-               .replace("__GENERATED__", datetime.now().strftime("%d/%m/%Y %H:%M")))
+               .replace("__GENERATED__", now_cy().strftime("%d/%m/%Y %H:%M")))
     out.write_text(html, "utf-8")
 
 
