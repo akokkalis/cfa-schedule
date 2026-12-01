@@ -458,7 +458,7 @@ function drawList(games){
         <div class="meta"><span class="badge">${esc(g.stage||g.comp)}</span>
         ${g.venue?`<span>📍 ${esc(g.venue)}</span>`:""}
         ${g.note?`<span>⚠ ${esc(g.note)}</span>`:""}
-        ${g.url?`<a href="${esc(g.url)}" target="_blank" rel="noopener">Λεπτομέρειες</a>`:""}</div></div></div>`;
+        ${g.url && g.status==="played"?`<a href="${esc(g.url)}" target="_blank" rel="noopener">Λεπτομέρειες</a>`:""}</div></div></div>`;
     }
     html += `</section>`;
   }
