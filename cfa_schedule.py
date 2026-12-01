@@ -31,7 +31,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 import requests
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Comment, Tag
 
 BASE = "https://www.cfa.com.cy"
 LANG = "Gr"
@@ -40,12 +40,8 @@ UA = "Mozilla/5.0 (compatible; referee-schedule/1.0)"
 RE_COMP = re.compile(r"/(?:Gr|En)/competitions/(\d+)")
 RE_FIX = re.compile(r"/(?:Gr|En)/fixtures/\s*(\d+)")
 RE_GAME = re.compile(r"/game_details/(\d+)/(\d+)")
-RE_MD = re.compile(r"(\d+)\s*(?:η|st|nd|rd|th)?\s*(?:Αγωνιστική|Matchday)", re.I)
 RE_DATE_TXT = re.compile(r"\b(\d{1,2})[-/ ]([^\W\d_]{3,})[-/ ](\d{4})\b")
 RE_DATE_NUM = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
-RE_TIME = re.compile(r"^\d{1,2}:\d{2}$")
-RE_SCORE = re.compile(r"^\d{1,2}\s*[-–]\s*\d{1,2}$")
-IGNORE = {"Περισσότερα", "More", "vs", "VS", "-", "–"}
 
 MONTHS = {
     "ιανουαριου": 1, "φεβρουαριου": 2, "μαρτιου": 3, "απριλιου": 4, "μαιου": 5,
@@ -149,152 +145,89 @@ def stages_for(html: str) -> list[str]:
 
 
 def stage_name(soup: BeautifulSoup, fallback: str) -> str:
-    """Phase name from the selected competition <option> (e.g. '... - Α' Φάση')."""
-    for o in soup.select("option[selected]"):
-        t = o.get_text(" ", strip=True)
-        if t and not re.fullmatch(r"\d{4}\s*-\s*\d{4}", t):
-            return t
-    return fallback
+    """Phase name from the page header, e.g. "Cyprus League ... - Α' Φάση"."""
+    h = soup.select_one(".fixtures-comp-header")
+    t = h.get_text(" ", strip=True) if h else ""
+    return re.sub(r"\s+", " ", t) or fallback
 
 
 # --------------------------------------------------------------------------- parsing
-def _is_token(s: str) -> bool:
-    return bool(RE_TIME.match(s) or RE_SCORE.match(s))
+# Each fixtures page holds the schedule twice: a mobile block (div.mob-fixtures, where
+# date and venue are hidden in HTML comments) and a desktop <table>. We read only the
+# table: h4.compstage-header = matchday, h5.fixures-game-date = date, and
+# tr.fixures-game-table rows with 8 cells:
+#   [home, crest, score|time|empty, crest, away, venue, icon, link]
+RE_MATCH_ID = re.compile(r"/game_details/(\d+)/(\d+)")
+RE_SCORE_IN = re.compile(r"(\d{1,2})\s*[-–]\s*(\d{1,2})")
+RE_TIME_IN = re.compile(r"\b(\d{1,2}):(\d{2})\b")
 
 
-def _has_heading(el: Tag) -> bool:
-    for s in el.stripped_strings:
-        if RE_MD.search(s) or parse_date(s):
-            return True
-    return False
+def _cell(td: Tag) -> str:
+    return re.sub(r"\s+", " ", td.get_text(" ", strip=True)).strip()
 
 
-def _token_count(el: Tag) -> int:
-    return sum(1 for s in el.stripped_strings if _is_token(s))
-
-
-def find_rows(root: Tag) -> list[Tag]:
-    """A row = the largest element that holds exactly one time/score token and no
-    matchday/date heading. Starting from crests (preferred) or from the token itself."""
-    starts: list[Tag] = []
-    crests = [img for img in root.find_all("img") if "ClubLogos" in (img.get("src") or "")]
-    if crests:
-        for img in crests:
-            p = img.parent
-            while p is not None and p is not root:
-                if sum(1 for i in p.find_all("img") if "ClubLogos" in (i.get("src") or "")) >= 2:
-                    break
-                p = p.parent
-            if p is not None and p is not root:
-                starts.append(p)
-    else:
-        for s in root.find_all(string=True):
-            if _is_token(s.strip()):
-                starts.append(s.parent)
-
-    rows, seen = [], set()
-    for el in starts:
-        if _token_count(el) > 1 or _has_heading(el):
-            continue
-        while el.parent is not None and el.parent is not root:
-            p = el.parent
-            if _token_count(p) > 1 or _has_heading(p):
-                break
-            if sum(1 for i in p.find_all("img") if "ClubLogos" in (i.get("src") or "")) > 2:
-                break
-            el = p
-        if id(el) not in seen:
-            seen.add(id(el))
-            rows.append(el)
-    return rows
-
-
-def parse_row(row: Tag) -> dict | None:
-    strings = [s for s in row.stripped_strings if s not in IGNORE]
-    idx = next((i for i, s in enumerate(strings) if _is_token(s)), None)
-    g = {"home": "", "away": "", "venue": "", "time": "", "score": "", "status": "scheduled"}
-    if idx is None:
-        # e.g. postponed / no time yet: assume [home, away, venue...]
-        if len(strings) < 2:
-            return None
-        g["home"], g["away"] = strings[0], strings[1]
-        g["venue"] = " / ".join(strings[2:])
-        g["status"] = "tbc"
-    else:
-        tok = strings[idx]
-        if RE_TIME.match(tok):
-            g["time"] = tok.zfill(5)
-        else:
-            g["score"] = re.sub(r"\s+", "", tok).replace("–", "-")
-            g["status"] = "played"
-        g["home"] = " ".join(strings[:idx])
-        after = strings[idx + 1:]
-        g["away"] = after[0] if after else ""
-        g["venue"] = " / ".join(after[1:])
-    if not g["home"] or not g["away"]:
-        return None
-    link = row.find("a", href=RE_GAME) or row.find_parent("a", href=RE_GAME)
-    if link:
-        g["url"] = urljoin(BASE, link["href"])
-    return g
+def _match_id(row: Tag) -> str:
+    a = row.find("a", href=RE_MATCH_ID)
+    if a:
+        return RE_MATCH_ID.search(a["href"]).group(2)
+    for c in row.find_all(string=lambda s: isinstance(s, Comment)):   # unplayed games: link only in a comment
+        m = RE_MATCH_ID.search(c)
+        if m:
+            return m.group(2)
+    return ""
 
 
 def parse_fixtures(html: str, comp_name: str, stage_id: str, debug=False) -> tuple[str, list[dict]]:
     soup = BeautifulSoup(html, "html.parser")
     sname = stage_name(soup, comp_name)
-    root = soup.find("main") or soup.body or soup
-    for t in root.find_all(["nav", "header", "footer", "script", "style", "select", "form"]):
-        t.decompose()
-
-    rows = find_rows(root)
-    row_ids = {id(r): r for r in rows}
-    games, md, day = [], None, None
-
-    # walk in document order; strings update state, row tags emit games
-    stack = [root]
-    order: list = []
-    def walk(node):
-        for ch in node.children:
-            if isinstance(ch, Tag):
-                if id(ch) in row_ids:
-                    order.append(("row", ch))
-                else:
-                    walk(ch)
-            elif isinstance(ch, NavigableString):
-                s = str(ch).strip()
-                if s:
-                    order.append(("text", s))
-    walk(root)
-
-    for kind, val in order:
-        if kind == "text":
-            m = RE_MD.search(val)
-            if m:
-                md, day = int(m.group(1)), None   # new matchday block resets date
-                continue
-            d = parse_date(val)
-            if d:
-                day = d
-            continue
-        g = parse_row(val)
-        if not g:
-            continue
-        g.update({"comp": comp_name, "stage": sname, "stage_id": stage_id,
-                  "cat": category(comp_name), "md": md, "date": day})
-        if debug:
-            g["raw"] = " | ".join(val.stripped_strings)
-        games.append(g)
+    tables = [t for t in soup.find_all("table") if t.select_one("tr.fixures-game-table td")]
+    games: list[dict] = []
+    for table in tables:
+        md, day = None, None
+        for el in table.find_all(["h4", "h5", "tr"]):
+            classes = el.get("class") or []
+            if el.name == "h4" and "compstage-header" in classes:
+                m = re.search(r"\d+", el.get_text(" ", strip=True))
+                md, day = (int(m.group()) if m else None), None
+            elif el.name == "h5" and "fixures-game-date" in classes:
+                d = parse_date(el.get_text(" ", strip=True))
+                day = d if d and not d.startswith("1970") else None    # 01-01-1970 = no date yet
+            elif el.name == "tr" and "fixures-game-table" in classes:
+                tds = el.find_all("td", recursive=False)
+                if len(tds) < 6:
+                    continue
+                home, mid, away, venue = _cell(tds[0]), _cell(tds[2]), _cell(tds[4]), _cell(tds[5])
+                if not home or not away:
+                    continue
+                g = {"home": home, "away": away, "venue": venue, "time": "", "score": "",
+                     "status": "scheduled", "note": ""}
+                if (m := RE_SCORE_IN.search(mid)):
+                    g["score"], g["status"] = f"{m.group(1)}-{m.group(2)}", "played"
+                elif (m := RE_TIME_IN.search(mid)):
+                    g["time"] = f"{int(m.group(1)):02d}:{m.group(2)}"
+                elif mid:
+                    g["note"] = mid                      # e.g. postponed / awarded
+                mid_id = _match_id(el)
+                if mid_id:
+                    g["match_id"] = mid_id
+                    g["url"] = f"{BASE}/{LANG}/game_details/{stage_id}/{mid_id}"
+                g.update({"comp": comp_name, "stage": sname, "stage_id": stage_id,
+                          "cat": category(comp_name), "md": md, "date": day})
+                if not day and not g["score"]:
+                    g["status"] = "tbc"
+                if debug:
+                    g["raw"] = " | ".join(_cell(td) for td in tds)
+                games.append(g)
     return sname, games
 
 
 def dedupe(games: list[dict]) -> list[dict]:
+    """The same game can be listed by more than one competition page; key on match id."""
     best: dict[tuple, dict] = {}
     for g in games:
-        k = (g["stage_id"], g["md"], norm(g["home"]), norm(g["away"]))
-        cur = best.get(k)
-        score = (bool(g["date"]), bool(g["venue"]), bool(g["time"] or g["score"]))
-        if cur is None or score > (bool(cur["date"]), bool(cur["venue"]), bool(cur["time"] or cur["score"])):
-            best[k] = g
+        k = ("id", g["match_id"]) if g.get("match_id") else \
+            ("n", g["stage_id"], g["md"], norm(g["home"]), norm(g["away"]))
+        best.setdefault(k, g)
     return sorted(best.values(), key=lambda g: (g["date"] or "9999", g["time"] or "99:99", g["comp"]))
 
 
@@ -382,6 +315,13 @@ def health_check(games: list[dict], stats: list, min_games: int) -> list[str]:
     bad = [s for s in stats if s[4] != "ok"]
     if stats and len(bad) > len(stats) / 2:
         problems.append(f"{len(bad)} of {len(stats)} fixture pages are empty or failed")
+    no_md = sum(1 for g in games if g["md"] is None)
+    if games and no_md > len(games) * 0.2:
+        problems.append(f"{no_md} of {len(games)} games have no matchday (page layout changed?)")
+    no_venue = sum(1 for g in games if g["status"] == "scheduled" and not g["venue"])
+    sched = sum(1 for g in games if g["status"] == "scheduled")
+    if sched and no_venue > sched * 0.5:
+        problems.append(f"{no_venue} of {sched} scheduled games have no venue (page layout changed?)")
     today = now_cy().date().isoformat()
     if games and not any(g["date"] and g["date"] >= today for g in games):
         problems.append("No upcoming games found (date parsing broken?)")
