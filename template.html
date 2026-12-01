@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Πρόγραμμα Αγώνων ΚΟΠ – Διαιτητές</title>
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--ink:#14181f;--muted:#6b7280;--line:#e5e7eb;--accent:#0b5cad;
+  --men:#0b5cad;--youth:#0f8a6a;--kids:#c26a00;--women:#b0287a;--futsal:#6941c6;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b22;--ink:#e8eaee;--muted:#9aa1ad;--line:#2a2f3a;--accent:#5aa2ff}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:16px 16px 8px;max-width:980px;margin:auto}
+h1{font-size:20px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:13px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.fbar{border-bottom:1px solid var(--line);padding-top:10px}
+.wrap{max-width:980px;margin:auto;padding:0 16px}
+.months{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:thin}
+.months button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.months button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.months small{opacity:.7;margin-left:4px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px;align-items:center}
+.filters select,.filters input{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-width:0}
+.filters input[type=search]{flex:1 1 180px}
+.filters select{flex:1 1 160px;max-width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip.off{opacity:.4}
+.range{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
+.range label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);flex:1 1 140px}
+.range input{flex:1;min-width:0}
+.range button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 10px;cursor:pointer}
+.range button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.wd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
+.wd span{font-size:13px;color:var(--muted)}
+.wd button{font:inherit;font-size:13px;min-width:42px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 8px;cursor:pointer}
+.wd button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.rinfo{font-size:13px;color:var(--muted);padding:10px 0}
+.months.dim button.on{background:var(--card);color:var(--ink);border-color:var(--line)}
+label.tg{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;cursor:pointer}
+main{max-width:980px;margin:auto;padding:8px 16px 60px}
+.day{margin-top:18px}
+.dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 2px;border-bottom:2px solid var(--ink);margin-bottom:6px}
+.dh b{font-size:16px;text-transform:capitalize}
+.dh span{color:var(--muted);font-size:13px}
+.dh.today{border-color:var(--accent)} .dh.today b{color:var(--accent)}
+.warn{font-size:12px;color:#b45309;margin:2px 2px 6px}
+.g{display:grid;grid-template-columns:58px 1fr;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;margin:6px 0}
+.g.played{opacity:.6}
+.t{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.t small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+.teams{font-weight:600}
+.teams .v{color:var(--muted);font-weight:400;margin:0 4px}
+.sc{font-variant-numeric:tabular-nums;background:var(--line);border-radius:6px;padding:0 6px;margin:0 4px}
+.meta{font-size:13px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.badge{color:var(--c);font-weight:600}
+.meta a{color:var(--accent)}
+.empty{color:var(--muted);text-align:center;padding:50px 0}
+.tools{display:flex;gap:8px;margin-left:auto}
+.tools button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+@media print{
+  .bar,.fbar,.tools{display:none} body{background:#fff;color:#000;font-size:11px}
+  .g{break-inside:avoid;border-color:#ccc;padding:5px 8px;margin:3px 0} .day{break-inside:avoid-page}
+  .g.played{opacity:1}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Πρόγραμμα Αγώνων ΚΟΠ</h1>
+  <div class="sub">Όλες οι διοργανώσεις · Ενημέρωση: __GENERATED__ · Πηγή: cfa.com.cy</div>
+</header>
+
+<div class="bar"><div class="wrap"><div class="months" id="months"></div></div></div>
+<div class="fbar"><div class="wrap">
+  <div class="filters">
+    <div class="chips" id="cats"></div>
+    <select id="comp"><option value="">Όλες οι διοργανώσεις</option></select>
+    <select id="venue"><option value="">Όλα τα γήπεδα</option></select>
+    <input type="search" id="q" placeholder="Ομάδα ή γήπεδο…">
+    <div class="range">
+      <label>Από <input type="date" id="from"></label>
+      <label>Έως <input type="date" id="to"></label>
+      <button data-r="week">Αυτή η εβδομάδα</button>
+      <button data-r="weekend">Σαββατοκύριακο</button>
+      <button data-r="clear" id="clr" hidden>✕ Καθαρισμός</button>
+    </div>
+    <div class="wd" id="wd"><span>Ημέρες:</span></div>
+    <label class="tg"><input type="checkbox" id="up"> Μόνο επερχόμενοι</label>
+    <div class="tools"><button id="reset">✕ Καθαρισμός φίλτρων</button><button id="csv">CSV</button><button onclick="print()">Εκτύπωση</button></div>
+  </div>
+</div></div>
+
+<main id="list"></main>
+
+<script>
+const GAMES = __DATA__;
+const CATS = {"Άνδρες":"--men","Νέοι":"--youth","Παίδες":"--kids","Γυναίκες":"--women","Futsal":"--futsal"};
+const MONTHS = ["Ιαν","Φεβ","Μαρ","Απρ","Μάι","Ιουν","Ιουλ","Αυγ","Σεπ","Οκτ","Νοε","Δεκ"];
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const now = new Date();
+const todayISO = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+
+const store = {get(k,d){try{const v=localStorage.getItem("cfa_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+               set(k,v){try{localStorage.setItem("cfa_"+k,JSON.stringify(v))}catch(e){}}};
+
+const state = {
+  month: null,
+  cats: new Set(store.get("cats", Object.keys(CATS))),
+  comp: store.get("comp",""), venue: store.get("venue",""), q: "", up: store.get("up", false),
+  from: "", to: "", preset: "",
+  days: new Set()            // weekdays, Monday = 0 … Sunday = 6; empty = all days
+};
+const WD = ["Δευ","Τρί","Τετ","Πέμ","Παρ","Σάβ","Κυρ"];
+const WD_FULL = ["Δευτέρες","Τρίτες","Τετάρτες","Πέμπτες","Παρασκευές","Σάββατα","Κυριακές"];
+$("wd").insertAdjacentHTML("beforeend", WD.map((d,i)=>`<button data-d="${i}">${d}</button>`).join(""));
+$("wd").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = +b.dataset.d; state.days.has(d) ? state.days.delete(d) : state.days.add(d);
+  draw();
+};
+const weekday = s => { const [y,m,d] = s.split("-").map(Number); return (new Date(y,m-1,d).getDay()+6)%7; };
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const rangeOn = () => !!(state.from || state.to);
+const fmt = s => { const [y,m,d]=s.split("-"); return `${d}/${m}/${y}`; };
+
+function setRange(from, to, preset=""){
+  if (from && to && from > to) [from, to] = [to, from];
+  state.from = from || ""; state.to = to || ""; state.preset = preset;
+  $("from").value = state.from; $("to").value = state.to;
+  draw();
+}
+$("from").onchange = e => setRange(e.target.value, state.to || e.target.value);
+$("to").onchange = e => setRange(state.from || e.target.value, e.target.value);
+document.querySelector(".range").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dow = (t.getDay() + 6) % 7;                 // Monday = 0
+  if (b.dataset.r === "week")    setRange(iso(addDays(t,-dow)), iso(addDays(t,6-dow)), "week");
+  if (b.dataset.r === "weekend") {
+    const sat = dow === 6 ? addDays(t,-1) : addDays(t, 5-dow);   // on Sunday: current weekend
+    setRange(iso(sat), iso(addDays(sat,1)), "weekend");
+  }
+  if (b.dataset.r === "clear")   setRange("", "");
+});
+
+// ---- populate filters
+const comps = [...new Set(GAMES.map(g=>g.stage||g.comp))].sort((a,b)=>a.localeCompare(b,"el"));
+comps.forEach(c => $("comp").add(new Option(c,c)));
+const venues = [...new Set(GAMES.map(g=>g.venue).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"el"));
+venues.forEach(v => $("venue").add(new Option(v,v)));
+$("comp").value = comps.includes(state.comp) ? state.comp : "";
+$("venue").value = venues.includes(state.venue) ? state.venue : "";
+$("up").checked = state.up;
+
+$("cats").innerHTML = Object.entries(CATS).map(([k,v]) =>
+  `<span class="chip" data-c="${k}"><i style="background:var(${v})"></i>${k}</span>`).join("");
+$("cats").onclick = e => {
+  const c = e.target.closest(".chip"); if(!c) return;
+  const k = c.dataset.c; state.cats.has(k) ? state.cats.delete(k) : state.cats.add(k);
+  store.set("cats",[...state.cats]); draw();
+};
+$("comp").onchange = e => {state.comp = e.target.value; store.set("comp",state.comp); draw();};
+$("venue").onchange = e => {state.venue = e.target.value; store.set("venue",state.venue); draw();};
+$("q").oninput = e => {state.q = norm(e.target.value); draw();};
+$("up").onchange = e => {state.up = e.target.checked; store.set("up",state.up); draw();};
+
+function filtered(ignoreMonth){
+  return GAMES.filter(g =>
+    state.cats.has(g.cat) &&
+    (!state.comp || (g.stage||g.comp) === state.comp) &&
+    (!state.venue || g.venue === state.venue) &&
+    (!state.up || !g.date || g.date >= todayISO) &&
+    (!state.q || norm(`${g.home} ${g.away} ${g.venue}`).includes(state.q)) &&
+    (!state.days.size || (g.date && state.days.has(weekday(g.date)))) &&
+    (ignoreMonth || inView(g)));
+}
+function inView(g){
+  if (!rangeOn()) return monthKey(g) === state.month;
+  if (!g.date) return false;
+  return (!state.from || g.date >= state.from) && (!state.to || g.date <= state.to);
+}
+const monthKey = g => g.date ? g.date.slice(0,7) : "tbd";
+
+function drawMonths(){
+  const counts = {};
+  filtered(true).forEach(g => counts[monthKey(g)] = (counts[monthKey(g)]||0)+1);
+  const keys = Object.keys(counts).sort();
+  if (!state.month || !counts[state.month]) {
+    const cur = todayISO.slice(0,7);
+    state.month = counts[cur] ? cur : (keys.find(k => k >= cur && k!=="tbd") || keys[0] || null);
+  }
+  $("months").innerHTML = keys.map(k => {
+    const label = k === "tbd" ? "Χωρίς ημερομηνία" : `${MONTHS[+k.slice(5)-1]} ${k.slice(0,4)}`;
+    return `<button data-m="${k}" class="${k===state.month?"on":""}">${label}<small>${counts[k]}</small></button>`;
+  }).join("");
+  const on = $("months").querySelector(".on"); if (on) on.scrollIntoView({inline:"center",block:"nearest"});
+}
+$("months").onclick = e => {
+  const b = e.target.closest("button"); if(!b) return;
+  state.month = b.dataset.m; setRange("", "");      // picking a month clears the period
+};
+
+function drawList(){
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("off", !state.cats.has(c.dataset.c)));
+  $("months").classList.toggle("dim", rangeOn());
+  $("clr").hidden = !rangeOn();
+  document.querySelectorAll(".range button[data-r]").forEach(b => b.classList.toggle("on", b.dataset.r === state.preset && rangeOn()));
+  document.querySelectorAll("#wd button").forEach(b => b.classList.toggle("on", state.days.has(+b.dataset.d)));
+  const games = filtered(false);
+  let html = "";
+  const dayLabel = state.days.size ? [...state.days].sort().map(d=>WD_FULL[d]).join(", ") : "";
+  if (rangeOn() || dayLabel) {
+    let label = "";
+    if (rangeOn()) label = state.from === state.to ? fmt(state.from)
+      : `${state.from ? fmt(state.from) : "…"} – ${state.to ? fmt(state.to) : "…"}`;
+    else { const [y,m] = (state.month||"").split("-"); label = state.month && state.month!=="tbd" ? `${MONTHS[+m-1]} ${y}` : ""; }
+    html += `<div class="rinfo">${label ? `Περίοδος: <b>${label}</b> · ` : ""}${dayLabel ? `Μόνο: <b>${dayLabel}</b> · ` : ""}${games.length} αγώνες</div>`;
+  }
+  if (!games.length) { $("list").innerHTML = html + `<div class="empty">Δεν βρέθηκαν αγώνες με αυτά τα φίλτρα.</div>`; return; }
+  const byDay = {};
+  games.forEach(g => (byDay[g.date||"tbd"] ||= []).push(g));
+  for (const day of Object.keys(byDay).sort()) {
+    const list = byDay[day].sort((a,b)=>(a.time||"99").localeCompare(b.time||"99"));
+    let title = "Χωρίς ημερομηνία";
+    if (day !== "tbd") {
+      const [y,m,d] = day.split("-").map(Number);
+      title = new Date(y,m-1,d).toLocaleDateString("el-GR",{weekday:"long",day:"numeric",month:"long"});
+    }
+    const vc = {}; list.forEach(g => g.venue && (vc[g.venue]=(vc[g.venue]||0)+1));
+    const busy = Object.entries(vc).filter(([,n])=>n>1).map(([v,n])=>`${esc(v)} (${n})`);
+    html += `<section class="day"><div class="dh ${day===todayISO?"today":""}"><b>${title}</b><span>${list.length} αγών${list.length===1?"ας":"ες"}</span></div>`;
+    if (busy.length && day!=="tbd") html += `<div class="warn">⚠ Πολλαπλοί αγώνες στο ίδιο γήπεδο: ${busy.join(" · ")}</div>`;
+    for (const g of list) {
+      const col = `var(${CATS[g.cat]||"--men"})`;
+      const mid = g.score ? `<span class="sc">${esc(g.score)}</span>` : `<span class="v">–</span>`;
+      html += `<div class="g ${g.status==="played"?"played":""}" style="--c:${col}">
+        <div class="t">${esc(g.time||"--:--")}${g.md?`<small>${g.md}η αγων.</small>`:""}</div>
+        <div><div class="teams">${esc(g.home)} ${mid} ${esc(g.away)}</div>
+        <div class="meta"><span class="badge">${esc(g.stage||g.comp)}</span>
+        ${g.venue?`<span>📍 ${esc(g.venue)}</span>`:""}
+        ${g.url?`<a href="${esc(g.url)}" target="_blank" rel="noopener">Λεπτομέρειες</a>`:""}</div></div></div>`;
+    }
+    html += `</section>`;
+  }
+  $("list").innerHTML = html;
+}
+
+$("csv").onclick = () => {
+  const rows = [["Ημερομηνία","Ώρα","Διοργάνωση","Αγωνιστική","Γηπεδούχος","Φιλοξενούμενος","Γήπεδο","Σκορ"]]
+    .concat(filtered(false).map(g=>[g.date||"",g.time||"",g.stage||g.comp,g.md||"",g.home,g.away,g.venue||"",g.score||""]));
+  const csv = "﻿" + rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download = rangeOn() ? `cfa_${state.from||"start"}_${state.to||"end"}.csv` : `cfa_${state.month||"all"}.csv`; a.click();
+};
+
+$("reset").onclick = () => {
+  state.cats = new Set(Object.keys(CATS)); state.comp = ""; state.venue = ""; state.q = ""; state.up = false;
+  state.days = new Set();
+  $("comp").value = ""; $("venue").value = ""; $("q").value = ""; $("up").checked = false;
+  store.set("cats",[...state.cats]); store.set("comp",""); store.set("venue",""); store.set("up",false);
+  state.month = null;                                  // back to the current month
+  setRange("", "");
+};
+
+function draw(){ drawMonths(); drawList(); }
+draw();
+</script>
+</body>
+</html>
