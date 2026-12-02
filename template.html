@@ -15,6 +15,7 @@
   --bg:#0f1115;--card:#181b22;--ink:#e8eaee;--muted:#9aa1ad;--line:#2a2f3a;--soft:#20242d;
   --accent:#5aa2ff;--accent-ink:#0b1220;--shadow:0 10px 30px rgba(0,0,0,.5)}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 body.lock{overflow:hidden}
@@ -35,8 +36,16 @@ h1{font-size:20px;margin:0}
 .months button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .months.dim button.on{background:var(--card);color:var(--ink);border-color:var(--line)}
 .months small{opacity:.7;margin-left:5px}
-.toolbar{display:flex;gap:8px;padding:0 0 10px;align-items:center}
-.search{flex:1;position:relative;min-width:0}
+.toolbar{display:flex;gap:8px;padding:0 0 10px;align-items:center;flex-wrap:wrap}
+.search{flex:1 1 200px;position:relative;min-width:0}
+.tb-right{display:flex;gap:8px;align-items:center;margin-left:auto}
+.upt{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px 6px 12px;font-size:14px;font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
+.upt.on{border-color:var(--accent);color:var(--accent)}
+.upt input{appearance:none;width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;transition:background .2s;flex:none;margin:0;cursor:pointer}
+.upt input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.upt input:checked{background:var(--accent)}
+.upt input:checked::after{transform:translateX(14px)}
+@media (max-width:560px){.search{flex-basis:100%}.tb-right{margin-left:0;width:100%}.tb-right .upt{margin-right:auto}}
 .search input{width:100%;padding:10px 34px 10px 36px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:15px;outline:none}
 .search input:focus{border-color:var(--accent)}
 .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)}
@@ -65,12 +74,23 @@ h1{font-size:20px;margin:0}
 /* list */
 main{padding:6px 0 80px}
 .result{font-size:13px;color:var(--muted);padding:12px 2px 0}
-.day{margin-top:16px}
-.dh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 2px;border-bottom:2px solid var(--ink);margin-bottom:6px}
-.dh b{font-size:16px;text-transform:capitalize}
-.dh span{color:var(--muted);font-size:13px}
-.dh.today{border-color:var(--accent)} .dh.today b{color:var(--accent)}
-.warn{font-size:12px;color:#b45309;margin:2px 2px 6px}
+.result{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.day{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.day>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;user-select:none}
+.day>summary::-webkit-details-marker{display:none}
+.day>summary .chev{flex:none;width:20px;height:20px;color:var(--muted);transition:transform .2s}
+.day[open]>summary .chev{transform:rotate(90deg)}
+.day>summary b{font-size:15px;text-transform:capitalize;flex:1;min-width:0}
+.day>summary .cnt{flex:none;background:var(--soft);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.day>summary .dots{display:flex;gap:3px;flex:none}
+.day>summary .dots i{width:8px;height:8px;border-radius:50%}
+.day>summary .wi{flex:none;font-size:13px}
+.day.today{border-color:var(--accent)} .day.today>summary b{color:var(--accent)}
+.day.today>summary .cnt{background:var(--accent);color:var(--accent-ink)}
+.day.past>summary b{color:var(--muted)}
+.day-body{padding:0 10px 10px;border-top:1px solid var(--line)}
+.day-body .g:first-of-type{margin-top:10px}
+.warn{font-size:12px;color:#b45309;margin:10px 2px 0}
 .g{display:grid;grid-template-columns:58px 1fr;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;margin:6px 0}
 .g.played{opacity:.6}
 .t{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
@@ -119,7 +139,8 @@ select.field{appearance:auto}
 
 @media print{
   .top,.drawer,.overlay{display:none!important} body{background:#fff;color:#000;font-size:11px}
-  .g{break-inside:avoid;border-color:#ccc;padding:5px 8px;margin:3px 0} .day{break-inside:avoid-page}
+  .g{break-inside:avoid;border-color:#ccc;padding:5px 8px;margin:3px 0}
+  .day{border:0;border-radius:0} .day>summary{padding:8px 0 4px;border-bottom:2px solid #000} .day>summary .chev,#toggleAll{display:none}
   .g.played{opacity:1}
 }
 </style>
@@ -138,6 +159,8 @@ select.field{appearance:auto}
       <input type="search" id="q" placeholder="Ομάδα ή γήπεδο…" autocomplete="off">
       <button class="x" id="qx" aria-label="Καθαρισμός αναζήτησης">×</button>
     </div>
+    <div class="tb-right">
+    <label class="upt" id="uptLabel" title="Μόνο επερχόμενοι αγώνες"><span>Επερχόμενοι</span><input type="checkbox" id="up"></label>
     <button class="btn" id="openFilters" aria-haspopup="dialog">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
       Φίλτρα <span class="count" id="fcount" hidden>0</span>
@@ -150,6 +173,7 @@ select.field{appearance:auto}
         <button id="csv">⬇️ Λήψη CSV</button>
         <button id="printBtn">🖨️ Εκτύπωση</button>
       </div>
+    </div>
     </div>
   </div>
   <div class="active" id="active"></div>
@@ -192,9 +216,6 @@ select.field{appearance:auto}
     <section class="sec">
       <h3>Γήπεδο</h3>
       <select class="field" id="venue"><option value="">Όλα τα γήπεδα</option></select>
-    </section>
-    <section class="sec">
-      <label class="switch">Μόνο επερχόμενοι αγώνες <input type="checkbox" id="up"></label>
     </section>
   </div>
   <div class="dr-foot">
@@ -316,6 +337,8 @@ $("cats").onclick = e => {
 $("comp").onchange  = e => { state.comp = e.target.value; save(); draw(); };
 $("venue").onchange = e => { state.venue = e.target.value; save(); draw(); };
 $("up").onchange    = e => { state.up = e.target.checked; save(); draw(); };
+const openDays = new Set();      // days the user opened
+const closedDays = new Set();    // days the user closed (overrides the default)
 $("q").oninput = e => { state.q = norm(e.target.value); $("searchBox").classList.toggle("has", !!e.target.value); draw(); };
 $("qx").onclick = () => { $("q").value = ""; state.q = ""; $("searchBox").classList.remove("has"); draw(); $("q").focus(); };
 
@@ -407,7 +430,7 @@ function drawControls(n){
   document.querySelectorAll("#wd [data-d]").forEach(b => b.classList.toggle("on", state.days.has(+b.dataset.d)));
   document.querySelectorAll("#cats [data-c]").forEach(b => b.classList.toggle("on", state.cats.has(b.dataset.c)));
   $("from").value = state.from; $("to").value = state.to;
-  $("comp").value = state.comp; $("venue").value = state.venue; $("up").checked = state.up;
+  $("comp").value = state.comp; $("venue").value = state.venue; $("up").checked = state.up; $("uptLabel").classList.toggle("on", state.up);
   document.querySelector('[data-clear="range"].linkbtn').hidden = !rangeOn();
   document.querySelector('[data-clear="days"].linkbtn').hidden = !state.days.size;
   document.querySelector('[data-clear="cats"].linkbtn').hidden = !catsFiltered();
@@ -419,7 +442,6 @@ function drawControls(n){
   if (catsFiltered())  pills.push(["cats",  [...state.cats].join(", ")]);
   if (state.comp)      pills.push(["comp",  state.comp]);
   if (state.venue)     pills.push(["venue", `📍 ${state.venue}`]);
-  if (state.up)        pills.push(["up",    "Μόνο επερχόμενοι"]);
   $("fcount").hidden = !pills.length; $("fcount").textContent = pills.length;
   $("openFilters").classList.toggle("primary", pills.length > 0);
   $("active").innerHTML = pills.map(([k,l]) =>
@@ -430,7 +452,8 @@ function drawControls(n){
 
 function drawList(games){
   const head = rangeOn() ? rangeLabel() : (state.month ? monthLabel(state.month) : "");
-  let html = `<div class="result">${plural(games.length)}${head ? ` · ${esc(head)}` : ""}</div>`;
+  let html = `<div class="result"><span>${plural(games.length)}${head ? ` · ${esc(head)}` : ""}</span>
+    <button class="linkbtn" id="toggleAll"></button></div>`;
   if (!games.length) {
     $("list").innerHTML = html + `<div class="empty">Δεν βρέθηκαν αγώνες με αυτά τα φίλτρα.<br>
       <button class="btn" onclick="resetAll()">Καθαρισμός φίλτρων</button></div>`;
@@ -438,7 +461,12 @@ function drawList(games){
   }
   const byDay = {};
   games.forEach(g => (byDay[g.date||"tbd"] ||= []).push(g));
-  for (const day of Object.keys(byDay).sort()) {
+  const days = Object.keys(byDay).sort();
+  // default open day: today, else the next day with games, else the last day shown
+  const defOpen = days.length === 1 ? days[0]
+    : (days.find(d => d === todayISO) || days.find(d => d !== "tbd" && d > todayISO) || days[days.length-1]);
+  const isOpen = d => !closedDays.has(d) && (openDays.has(d) || d === defOpen);
+  for (const day of days) {
     const list = byDay[day].sort((a,b)=>(a.time||"99").localeCompare(b.time||"99"));
     let title = "Χωρίς ημερομηνία";
     if (day !== "tbd") {
@@ -447,7 +475,14 @@ function drawList(games){
     }
     const vc = {}; list.forEach(g => g.venue && (vc[g.venue]=(vc[g.venue]||0)+1));
     const busy = Object.entries(vc).filter(([,n])=>n>1).map(([v,n])=>`${esc(v)} (${n})`);
-    html += `<section class="day"><div class="dh ${day===todayISO?"today":""}"><b>${title}</b><span>${plural(list.length)}</span></div>`;
+    const cats = [...new Set(list.map(g => g.cat))];
+    const cls = day === todayISO ? "today" : (day !== "tbd" && day < todayISO ? "past" : "");
+    html += `<details class="day ${cls}" data-day="${day}" ${isOpen(day) ? "open" : ""}>
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      <b>${title}${day===todayISO ? " · Σήμερα" : ""}</b>
+      ${busy.length && day!=="tbd" ? `<span class="wi" title="Πολλαπλοί αγώνες στο ίδιο γήπεδο">⚠</span>` : ""}
+      <span class="dots">${cats.map(c => `<i style="background:var(${CATS[c]||"--men"})"></i>`).join("")}</span>
+      <span class="cnt">${list.length}</span></summary><div class="day-body">`;
     if (busy.length && day!=="tbd") html += `<div class="warn">⚠ Πολλαπλοί αγώνες στο ίδιο γήπεδο: ${busy.join(" · ")}</div>`;
     for (const g of list) {
       const col = `var(${CATS[g.cat]||"--men"})`;
@@ -460,10 +495,26 @@ function drawList(games){
         ${g.note?`<span>⚠ ${esc(g.note)}</span>`:""}
         ${g.url && g.status==="played"?`<a href="${esc(g.url)}" target="_blank" rel="noopener">Λεπτομέρειες</a>`:""}</div></div></div>`;
     }
-    html += `</section>`;
+    html += `</div></details>`;
   }
   $("list").innerHTML = html;
+
+  const all = [...document.querySelectorAll("details.day")];
+  const btn = $("toggleAll");
+  const sync = () => { btn.textContent = all.every(d => d.open) ? "Σύμπτυξη όλων" : "Ανάπτυξη όλων"; };
+  all.forEach(d => d.addEventListener("toggle", () => {
+    const k = d.dataset.day;
+    if (d.open) { openDays.add(k); closedDays.delete(k); } else { closedDays.add(k); openDays.delete(k); }
+    sync();
+  }));
+  btn.onclick = () => { const open = !all.every(d => d.open); all.forEach(d => d.open = open); };
+  btn.hidden = all.length < 2;
+  sync();
 }
+// print everything expanded, then restore
+let printState = null;
+addEventListener("beforeprint", () => { printState = [...document.querySelectorAll("details.day")].map(d => [d, d.open]); printState.forEach(([d]) => d.open = true); });
+addEventListener("afterprint", () => { (printState||[]).forEach(([d,o]) => d.open = o); printState = null; });
 
 function draw(){
   drawMonths();
